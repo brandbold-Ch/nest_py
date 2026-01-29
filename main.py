@@ -1,9 +1,10 @@
+import inspect
 from typing import Optional
 from pydantic import BaseModel, EmailStr, Field
 from nest_py.common import controller, get, post, put, delete, module, injectable
 from nest_py.core import NestPyApplicationContext
 from fastapi_adapter import FastAPIAdapter
-
+from fastapi_adapter.web.http import GetParams
 
 # =========================
 # MODELOS
@@ -190,7 +191,12 @@ class EmployeeController:
     def __init__(self, service: EmployeeService = EmployeeService()):
         self.service = service
 
-    @get("/")
+    @get(params=GetParams(
+        path="/",
+        tags=["Employees"], 
+        description="Retrieve a list of employees", 
+        summary="List Employees"
+    ))
     def get_employees(self, min_salary: Optional[float] = None):
         return self.service.list_employees(min_salary)
 
@@ -254,14 +260,14 @@ for name, params in nestpy.get_controllers().items():
     controller_class = params.get("controller_class")
 
     for route in params.get("routes"):
-        handler = route.get("handler")
+        handler = route.handler
 
         app.comp.add_route_in_router_group(
             name,
             endpoint=nestpy.wrap_handler(controller_class(), handler),
             tags=[name],
-            path=route.get("metadata").get("args")[0],
-            **route.get("metadata").get("kwargs")
+            path=route.metadata.get("args")[0],
+            **route.metadata.get("kwargs")
         )
 
 

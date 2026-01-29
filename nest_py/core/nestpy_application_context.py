@@ -4,7 +4,7 @@ from typing import Any, Dict, List, Tuple, Type, TypeVar
 from functools import wraps
 from inspect import Parameter, Signature
 from nest_py.core.reflect import Reflect
-from nest_py.core.structures import RouteDefinition
+from nest_py.core.datastructures import RouteDefinition, ControllerDefinition, ControllerParams
 
 T = TypeVar("T")
 INIT_VARS = "init_vars"
@@ -66,23 +66,8 @@ class NestPyApplicationContext(Singleton):
         self._modules = Reflect.get(self, "modules")
         self._injectables = Reflect.get(self, "injectables")
 
-    def register_controller(
-            self,
-            controller_class: Type[T],
-            routes: List[RouteDefinition],
-            params: Tuple[tuple, Dict[str, Any]]
-    ) -> None:
-        name = controller_class.__name__
-        self._controllers[name] = {
-            "name": name,
-            "controller_class": controller_class,
-            "routes": routes,
-            "deps": inspect.signature(controller_class),
-            "params": {
-                "args": list(params[0]),
-                "kwargs": params[1]
-            }
-        }
+    def register_controller(self, definition: ControllerDefinition) -> None:
+        self._controllers[definition.name] = definition
 
     def get_controllers(self) -> Dict[str, Any]:
         return self._controllers

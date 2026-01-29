@@ -1,3 +1,16 @@
+"""Module providing simple reflection helpers and inspect-based filters.
+
+This module defines:
+- `FilterType`: a Protocol for boolean predicates used to filter members.
+- A set of `IS_*` constants wrapping `inspect` predicates (e.g., `IS_FUNCTION`).
+- `Reflect`: a utility class with static helpers to get, set, check, and list
+    attributes and members of Python objects and modules.
+
+The helpers are lightweight wrappers around `getattr`, `setattr`, `hasattr`,
+`delattr` and `inspect.getmembers`, intended to provide a small consistent
+API used across the project for reflection tasks.
+"""
+
 from typing import Any, Optional, Tuple, List, Protocol
 from inspect import (
     getmembers,
@@ -11,11 +24,33 @@ from inspect import (
     isdatadescriptor,
     isroutine,
     isasyncgen,
-    isbuiltin
+    isbuiltin,
+    signature,
+    Signature
 )
 
+
 class FilterType(Protocol):
-    def __call__(self, value: Any) -> bool: ...
+    """
+    Protocol representing a boolean predicate used to filter object members.
+
+    A `FilterType` is any callable that accepts a single value (typically a
+    member obtained from an object via `inspect.getmembers`) and returns a
+    boolean indicating whether the value satisfies the filter condition.
+    """
+
+    def __call__(self, value: Any) -> bool:
+        """
+        Evaluate whether `value` matches the filter criteria.
+
+        Args:
+            value: The object to test (for example, a function, class, or
+                attribute retrieved from a module or class).
+
+        Returns:
+            bool: `True` if the value satisfies the predicate, `False`
+            otherwise.
+        """
 
 
 IS_FUNCTION: FilterType = isfunction
@@ -85,7 +120,7 @@ class Reflect:
         return hasattr(target, key)
 
     @staticmethod
-    def deleteProperty(target: Any, key: str) -> None:
+    def delete_property(target: Any, key: str) -> None:
         """
         Delete an attribute from the target object.
 
@@ -99,7 +134,7 @@ class Reflect:
         delattr(target, key)
 
     @staticmethod
-    def getProperties(target: Any, predicate: Optional[FilterType] = None) -> List[Tuple[str, Any]]:
+    def get_properties(target: Any, predicate: Optional[FilterType] = None) -> List[Tuple[str, Any]]:
         """
         Return the members of `target` as (name, value) pairs.
 
@@ -116,7 +151,7 @@ class Reflect:
         return getmembers(target)
 
     @staticmethod
-    def getFunctions(target: Any) -> List[Tuple[str, Any]]:
+    def get_functions(target: Any) -> List[Tuple[str, Any]]:
         """
         Return functions defined on `target`.
 
@@ -126,10 +161,10 @@ class Reflect:
         Returns:
             A list of `(name, function)` tuples for all functions found on `target`.
         """
-        return Reflect.getProperties(target, IS_FUNCTION)
+        return Reflect.get_properties(target, IS_FUNCTION)
 
     @staticmethod
-    def getClasses(target: Any) -> List[Tuple[str, Any]]:
+    def get_classes(target: Any) -> List[Tuple[str, Any]]:
         """
         Return classes defined on `target`.
 
@@ -139,10 +174,10 @@ class Reflect:
         Returns:
             A list of `(name, class)` tuples for all classes found on `target`.
         """
-        return Reflect.getProperties(target, IS_CLASS)
+        return Reflect.get_properties(target, IS_CLASS)
 
     @staticmethod
-    def getMethods(target: Any) -> List[Tuple[str, Any]]:
+    def get_methods(target: Any) -> List[Tuple[str, Any]]:
         """
         Return methods of `target`.
 
@@ -152,10 +187,10 @@ class Reflect:
         Returns:
             A list of `(name, method)` tuples for all methods found on `target`.
         """
-        return Reflect.getProperties(target, IS_METHOD)
+        return Reflect.get_properties(target, IS_METHOD)
 
     @staticmethod
-    def getCoroutines(target: Any) -> List[Tuple[str, Any]]:
+    def get_coroutines(target: Any) -> List[Tuple[str, Any]]:
         """
         Return coroutine functions defined on `target`.
 
@@ -165,10 +200,10 @@ class Reflect:
         Returns:
             A list of `(name, coroutine_function)` tuples for async coroutines.
         """
-        return Reflect.getProperties(target, IS_COROUTINE)
+        return Reflect.get_properties(target, IS_COROUTINE)
 
     @staticmethod
-    def getAsyncGenFunctions(target: Any) -> List[Tuple[str, Any]]:
+    def get_async_gen_functions(target: Any) -> List[Tuple[str, Any]]:
         """
         Return asynchronous generator functions defined on `target`.
 
@@ -178,10 +213,10 @@ class Reflect:
         Returns:
             A list of `(name, async_gen_function)` tuples for async generator functions.
         """
-        return Reflect.getProperties(target, IS_ASYNC_GEN_FUNC)
+        return Reflect.get_properties(target, IS_ASYNC_GEN_FUNC)
 
     @staticmethod
-    def getAbstracts(target: Any) -> List[Tuple[str, Any]]:
+    def get_abstracts(target: Any) -> List[Tuple[str, Any]]:
         """
         Return abstract members of `target`.
 
@@ -191,10 +226,10 @@ class Reflect:
         Returns:
             A list of `(name, value)` tuples for members marked as abstract.
         """
-        return Reflect.getProperties(target, IS_ABSTRACT)
+        return Reflect.get_properties(target, IS_ABSTRACT)
 
     @staticmethod
-    def getAwaitables(target: Any) -> List[Tuple[str, Any]]:
+    def get_awaitables(target: Any) -> List[Tuple[str, Any]]:
         """
         Return awaitable objects found on `target`.
 
@@ -204,10 +239,10 @@ class Reflect:
         Returns:
             A list of `(name, awaitable)` tuples for awaitable members.
         """
-        return Reflect.getProperties(target, IS_AWAITABLE)
+        return Reflect.get_properties(target, IS_AWAITABLE)
 
     @staticmethod
-    def getDataDescriptors(target: Any) -> List[Tuple[str, Any]]:
+    def get_data_descriptors(target: Any) -> List[Tuple[str, Any]]:
         """
         Return data descriptor members of `target`.
 
@@ -217,10 +252,10 @@ class Reflect:
         Returns:
             A list of `(name, descriptor)` tuples for data descriptors (e.g., properties).
         """
-        return Reflect.getProperties(target, IS_DATA_DESCRIPTOR)
+        return Reflect.get_properties(target, IS_DATA_DESCRIPTOR)
 
     @staticmethod
-    def getRoutines(target: Any) -> List[Tuple[str, Any]]:
+    def get_routines(target: Any) -> List[Tuple[str, Any]]:
         """
         Return routines (functions or bound methods) of `target`.
 
@@ -230,10 +265,10 @@ class Reflect:
         Returns:
             A list of `(name, routine)` tuples for routine members.
         """
-        return Reflect.getProperties(target, IS_ROUTINE)
+        return Reflect.get_properties(target, IS_ROUTINE)
 
     @staticmethod
-    def getAsyncGens(target: Any) -> List[Tuple[str, Any]]:
+    def get_async_gens(target: Any) -> List[Tuple[str, Any]]:
         """
         Return asynchronous generator objects found on `target`.
 
@@ -243,10 +278,10 @@ class Reflect:
         Returns:
             A list of `(name, async_gen)` tuples for async generator members.
         """
-        return Reflect.getProperties(target, IS_ASYNC_GEN)
+        return Reflect.get_properties(target, IS_ASYNC_GEN)
 
     @staticmethod
-    def getBuiltins(target: Any) -> List[Tuple[str, Any]]:
+    def get_builtins(target: Any) -> List[Tuple[str, Any]]:
         """
         Return builtin members of `target`.
 
@@ -256,4 +291,31 @@ class Reflect:
         Returns:
             A list of `(name, builtin)` tuples for builtin members.
         """
-        return Reflect.getProperties(target, IS_BUILTIN)
+        return Reflect.get_properties(target, IS_BUILTIN)
+
+    @staticmethod
+    def signature_of(target: Any) -> Signature:
+        """
+        Retrieve the signature of a callable object.
+
+        Args:
+            target: The callable object (function, method, etc.) to inspect.
+
+        Returns:
+            The signature object representing the callable's parameters.
+        """
+        return signature(target)
+
+    @staticmethod
+    def name_property(target: Any) -> str:
+        """
+        Return the name of the target object's class.
+
+        Args:
+            target: Any Python object whose class name will be returned.
+
+        Returns:
+            str: The class name of `target`. For instances returns the class's
+            `__name__` (e.g. 'MyClass'); for builtins returns names like 'int', 'str'.
+        """
+        return target.__class__.__name__
